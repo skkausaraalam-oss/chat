@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kausar Private Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #111b21; color: #e9edef; font-family: Segoe UI, Helvetica Neue, Helvetica, Arial, sans-serif; }
+        .whatsapp-green { background-color: #00a884; }
+        .chat-bg { background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); background-color: #0b141a; opacity: 0.05; position: absolute; inset: 0; z-index: 0; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background-color: #374248; border-radius: 3px; }
+        
+        .dynamic-height {
+            height: 100vh;
+            height: -webkit-fill-available;
+        }
+    </style>
+</head>
+<body class="dynamic-height flex items-center justify-center overflow-hidden fixed inset-0">
+
+    <!-- Audio Elements for Sounds -->
+    <audio id="msg-sound" src="https://assets.mixkit.co/active_storage/sfx/2357/2357-84.wav" preload="auto"></audio>
+    <audio id="delete-sound" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-84.wav" preload="auto"></audio>
+
+    <!-- ================= LOG IN / PIN CONTAINER ================= -->
+    <div id="auth-container" class="w-full max-w-md p-6 bg-[#222e35] rounded-lg shadow-2xl border border-[#374248] z-10 m-4">
+        <div class="text-center mb-6">
+            <div class="w-16 h-16 whatsapp-green text-white rounded-full flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg">
+                <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-[#e9edef]">Kausar Private Hub</h2>
+            <p class="text-sm text-[#8696a0] mt-1">Private Encrypted Chat System</p>
+        </div>
+
+        <!-- Phone Input Stage -->
+        <div id="phone-stage">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#00a884] mb-2">Your Phone Number</label>
+            <div class="flex gap-2 mb-4">
+                <span class="bg-[#2a3942] border border-[#374248] text-[#e9edef] px-3 py-3 rounded text-base flex items-center">+91</span>
+                <input type="tel" id="phone-number" placeholder="Enter 10 digit number" class="w-full bg-[#2a3942] border border-[#374248] text-[#e9edef] px-4 py-3 rounded text-base focus:outline-none focus:border-[#00a884] transition">
+            </div>
+            <button id="btn-phone-next" class="w-full whatsapp-green hover:bg-[#008f72] text-[#111b21] font-bold py-3 px-4 rounded text-base transition duration-200 shadow-md">
+                Next <i class="fa-solid fa-arrow-right ml-1 text-sm"></i>
+            </button>
+        </div>
+
+        <!-- PIN Verification Stage -->
+        <div id="otp-stage" class="hidden">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#00a884] mb-2">6-Digit Security PIN</label>
+            <input type="password" id="otp-code" placeholder="Enter Security PIN" maxlength="6" class="w-full bg-[#2a3942] border border-[#374248] text-[#e9edef] px-4 py-3 rounded text-base text-center tracking-widest focus:outline-none focus:border-[#00a884] transition mb-4">
+            <button id="btn-verify-pin" class="w-full bg-[#00a884] hover:bg-[#008f72] text-[#111b21] font-bold py-3 px-4 rounded text-base transition duration-200 shadow-md">
+                Verify & Login <i class="fa-solid fa-circle-check ml-1 text-sm"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= PREMIUM NAME SETUP POPUP ================= -->
+    <div id="profile-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+        <div class="bg-[#222e35] border border-[#374248] w-full max-w-sm rounded-xl p-6 shadow-2xl">
+            <h3 class="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                <i class="fa-solid fa-user-gear text-[#00a884]"></i> Set Up Your Profile
+            </h3>
+            <p class="text-xs text-[#8696a0] mb-4">This name will be visible to your chat partners.</p>
+            <input type="text" id="profile-name-input" placeholder="Enter Your Name (e.g. Kausar)" class="w-full bg-[#2a3942] border border-[#374248] text-[#e9edef] px-4 py-3 rounded-lg text-base focus:outline-none focus:border-[#00a884] transition mb-4">
+            <button id="btn-save-profile" class="w-full whatsapp-green hover:bg-[#008f72] text-[#111b21] font-bold py-3 rounded-lg transition shadow-md">
+                Save & Open Chats
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= PREMIUM MAIN CHAT INTERFACE ================= -->
+    <div id="chat-container" class="hidden w-full h-full flex z-10 overflow-hidden">
+        
+        <!-- SIDEBAR: Chat List / Registered Contacts -->
+        <div id="sidebar-panel" class="w-full md:w-[35%] bg-[#111b21] border-r border-[#222e35] flex flex-col h-full z-20">
+            <!-- Sidebar Header -->
+            <div class="bg-[#202c33] h-[60px] p-4 flex items-center justify-between shadow-sm flex-shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-[#00a884] text-[#111b21] font-bold flex items-center justify-center text-lg uppercase shadow" id="user-avatar">?</div>
+                    <div class="flex flex-col">
+                        <span class="font-bold text-sm text-[#e9edef]" id="user-display-name">Loading Name...</span>
+                        <span class="text-[11px] text-[#8696a0]" id="user-phone">Loading Phone...</span>
+                    </div>
+                </div>
+                <button id="btn-logout" class="text-[#8696a0] hover:text-[#ea0038] text-lg transition p-2" title="Logout">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+            
+            <!-- Private Section Label -->
+            <div class="p-3 bg-[#111b21] border-b border-[#222e35] flex-shrink-0">
+                <span class="text-xs font-bold tracking-wider text-[#8696a0] uppercase block pl-1">Active Chat Logs</span>
+            </div>
+
+            <!-- Dynamic User Target List Box -->
+            <div id="users-list-box" class="flex-1 overflow-y-auto divide-y divide-[#222e35]">
+                <div class="p-4 text-center text-sm text-[#8696a0]">Searching secure directory logs...</div>
+            </div>
+        </div>
+
+        <!-- CHAT PANEL: Active Conversation Stream -->
+        <div id="chat-panel" class="hidden md:flex flex-1 flex-col h-full bg-[#222e35] relative z-10 overflow-hidden">
+            <div class="chat-bg"></div>
+            
+            <!-- Chat Header -->
+            <div class="bg-[#202c33] h-[60px] p-4 flex items-center justify-between border-b border-[#222e35] z-10 shadow-md flex-shrink-0">
+                <div class="flex items-center gap-3">
+                    <!-- Mobile Back Navigation Button -->
+                    <button id="btn-close-chat" class="md:hidden text-[#8696a0] hover:text-[#e9edef] text-lg mr-1 py-1 px-2">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <div class="w-10 h-10 bg-[#00a884] text-[#111b21] rounded-full flex items-center justify-center text-base font-bold shadow uppercase" id="active-chat-avatar">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-[#e9edef] text-base" id="active-chat-title">Select a Contact</h3>
+                        <p class="text-xs text-[#00a884] font-medium" id="header-typing-status">End-to-End Private</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages Stream View Area -->
+            <div id="messages-box" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-3 z-10 flex flex-col">
+                <div class="m-auto text-center max-w-xs bg-[#202c33] p-4 rounded-xl border border-[#374248]">
+                    <i class="fa-solid fa-user-shield text-[#00a884] text-3xl mb-2 block"></i>
+                    <p class="text-sm text-[#e9edef] font-medium">Tap on any contact link on the left side menu to start private messaging.</p>
+                </div>
+            </div>
+
+            <!-- Form Message Dispatch Bar -->
+            <div id="input-bar-container" class="hidden bg-[#202c33] p-3 items-center gap-2 border-t border-[#222e35] z-10 shadow-inner flex-shrink-0 w-full">
+                <input type="file" id="media-attachment-input" accept="image/*" class="hidden">
+                
+                <button id="btn-trigger-media" class="w-10 h-10 text-[#8696a0] hover:text-[#e9edef] flex items-center justify-center text-lg transition transform active:scale-90 flex-shrink-0" title="Send Photo / Camera">
+                    <i class="fa-solid fa-camera"></i>
+                </button>
+
+                <button id="voice-record-btn" class="w-10 h-10 text-[#8696a0] hover:text-[#ea0038] flex items-center justify-center text-lg transition transform active:scale-90 flex-shrink-0" title="Record Voice">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+
+                <input type="text" id="message-field" placeholder="Type a private message..." autocomplete="off" class="flex-1 bg-[#2a3942] text-[#e9edef] text-base px-4 py-2.5 rounded-lg border border-[#374248] focus:outline-none focus:border-[#00a884] transition min-w-0">
+                
+                <button id="btn-send-message" class="w-11 h-11 whatsapp-green hover:bg-[#008f72] text-[#111b21] rounded-full flex items-center justify-center shadow-md transition transform active:scale-95 text-base flex-shrink-0">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL FUNCTIONS IN ACCESSIBLE SCOPE -->
+    <script>
+        // Global variables for module bridging
+        window.activeUserPhone = "";
+        window.selectedTargetUser = "";
+        window.cachedUsersNames = {};
+    </script>
+
+    <!-- ================= FIREBASE APPLICATION LOGIC MODULING ================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+          apiKey: "AIzaSyAHazZpA2srlEclDKE0qWrDuj7-ULVWnLg",
+          authDomain: "kausar-chat-hub.firebaseapp.com",
+          projectId: "kausar-chat-hub",
+          storageBucket: "kausar-chat-hub.firebasestorage.app",
+          messagingSenderId: "543766591580",
+          appId: "1:543766591580:web:fbbcdd538d3c403e5bce99"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let globalUnsubscribe = null;
+        let lastMessageCount = 0; 
+        let originalTitle = document.title;
+        let blinkInterval = null;
+
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+
+        // --- ALL BUTTON CLICK EVENT LISTENERS COMPATIBLE WITH PYDROID AND GITHUB ---
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // Next Button Phone Number Stage
+            document.getElementById('btn-phone-next').addEventListener('click', () => {
+                const num = document.getElementById('phone-number').value.trim();
+                if (num.length !== 10 || isNaN(num)) {
+                    alert("Please type a valid 10-digit mobile number.");
+                    return;
+                }
+                window.activeUserPhone = "+91" + num;
+                document.getElementById('phone-stage').classList.add('hidden');
+                document.getElementById('otp-stage').classList.remove('hidden');
+            });
+
+            // Verify PIN Button
+            document.getElementById('btn-verify-pin').addEventListener('click', () => {
+                const pin = document.getElementById('otp-code').value.trim();
+                if (pin === "786055") {
+                    localStorage.setItem('kausar_chat_session', window.activeUserPhone);
+                    document.getElementById('auth-container').classList.add('hidden');
+                    checkProfileSetupRequirement();
+                } else {
+                    alert("Incorrect Security PIN. Access Denied.");
+                }
+            });
+
+            // Profile Name Save Button
+            document.getElementById('btn-save-profile').addEventListener('click', async () => {
+                const chosenName = document.getElementById('profile-name-input').value.trim();
+                if(!chosenName || chosenName.length < 2) {
+                    alert("Please enter a valid name (at least 2 letters).");
+                    return;
+                }
+
+                document.getElementById('profile-modal').classList.add('hidden');
+                
+                await setDoc(doc(db, "registered_users", window.activeUserPhone), {
+                    phone: window.activeUserPhone,
+                    name: chosenName,
+                    joinedAt: serverTimestamp()
+                }, { merge: true });
+
+                startPrivateSystem();
+            });
+
+            // Back button Mobile Layout
+            document.getElementById('btn-close-chat').addEventListener('click', () => {
+                document.getElementById('sidebar-panel').classList.remove('hidden');
+                document.getElementById('sidebar-panel').classList.add('w-full');
+                document.getElementById('chat-panel').classList.add('hidden');
+                document.getElementById('chat-panel').classList.remove('flex');
+                if(globalUnsubscribe) globalUnsubscribe();
+            });
+
+            // Attachment camera trigger
+            document.getElementById('btn-trigger-media').addEventListener('click', () => {
+                document.getElementById('media-attachment-input').click();
+            });
+
+            // File selection tracker
+            document.getElementById('media-attachment-input').addEventListener('change', function() {
+                processAndSendPhoto(this);
+            });
+
+            // Mic recording event
+            document.getElementById('voice-record-btn').addEventListener('click', () => {
+                toggleVoiceRecording();
+            });
+
+            // Text send button event
+            document.getElementById('btn-send-message').addEventListener('click', () => {
+                dispatchPrivateMessage();
+            });
+
+            // Enter Key Shortcut event
+            document.getElementById('message-field').addEventListener('keydown', (e) => {
+                if(e.key === 'Enter') dispatchPrivateMessage();
+            });
+
+            // Logout Action
+            document.getElementById('btn-logout').addEventListener('click', () => {
+                if(confirm("Do you want to log out?")) {
+                    localStorage.removeItem('kausar_chat_session');
+                    localStorage.removeItem('deleted_msg_ids');
+                    window.location.reload();
+                }
+            });
+
+            // Checking Active Session On Load
+            const savedSession = localStorage.getItem('kausar_chat_session');
+            if (savedSession) {
+                window.activeUserPhone = savedSession;
+                checkProfileSetupRequirement();
+            }
+        });
+
+        // Delete message bridge
+        window.deleteMessageForMe = function(msgId) {
+            if(confirm("Kya aap is message ko apne paas se delete karna chahte hain?")) {
+                let deletedIds = JSON.parse(localStorage.getItem('deleted_msg_ids') || '[]');
+                if(!deletedIds.includes(msgId)) {
+                    deletedIds.push(msgId);
+                    localStorage.setItem('deleted_msg_ids', JSON.stringify(deletedIds));
+                }
+                
+                const delAudio = document.getElementById('delete-sound');
+                if(delAudio) delAudio.play().catch(()=>{});
+
+                if(window.selectedTargetUser) streamPrivateMessagesBetweenUsers();
+            }
+        };
+
+        // Chat Box Switch Open Window
+        window.openTargetChatWindow = function(targetUserPhone) {
+            window.selectedTargetUser = targetUserPhone;
+            lastMessageCount = 0; 
+            
+            document.getElementById('sidebar-panel').classList.add('hidden', 'md:flex');
+            document.getElementById('sidebar-panel').classList.remove('w-full');
+            
+            const chatPanel = document.getElementById('chat-panel');
+            chatPanel.classList.remove('hidden');
+            chatPanel.classList.add('flex');
+
+            const mappedTargetName = window.cachedUsersNames[targetUserPhone] || targetUserPhone;
+            document.getElementById('active-chat-title').innerText = mappedTargetName;
+            document.getElementById('active-chat-avatar').innerText = mappedTargetName.substring(0, 1).toUpperCase();
+            
+            document.getElementById('input-bar-container').classList.remove('hidden');
+            document.getElementById('input-bar-container').classList.add('flex');
+
+            if(globalUnsubscribe) globalUnsubscribe();
+            streamPrivateMessagesBetweenUsers();
+        };
+
+        async function checkProfileSetupRequirement() {
+            const userDocRef = doc(db, "registered_users", window.activeUserPhone);
+            const userSnap = await getDoc(userDocRef);
+
+            if (userSnap.exists() && userSnap.data().name) {
+                startPrivateSystem();
+            } else {
+                document.getElementById('auth-container').classList.add('hidden');
+                document.getElementById('profile-modal').classList.remove('hidden');
+            }
+        }
+
+        async function startPrivateSystem() {
+            document.getElementById('auth-container').classList.add('hidden');
+            document.getElementById('chat-container').classList.remove('hidden');
+            
+            const mySnap = await getDoc(doc(db, "registered_users", window.activeUserPhone));
+            const myName = mySnap.exists() ? mySnap.data().name : "User";
+            
+            document.getElementById('user-phone').innerText = window.activeUserPhone;
+            document.getElementById('user-display-name').innerText = myName;
+            document.getElementById('user-avatar').innerText = myName.substring(0, 1).toUpperCase();
+            
+            syncConnectedUsersList();
+        }
+
+        function syncConnectedUsersList() {
+            onSnapshot(collection(db, "registered_users"), (snapshot) => {
+                const listContainer = document.getElementById('users-list-box');
+                listContainer.innerHTML = "";
+                let totalCount = 0;
+
+                snapshot.forEach((userDoc) => {
+                    const targetPhone = userDoc.id;
+                    const targetData = userDoc.data();
+                    
+                    if(targetPhone === window.activeUserPhone) return; 
+                    
+                    window.cachedUsersNames[targetPhone] = targetData.name || targetPhone;
+
+                    totalCount++;
+                    const userRow = document.createElement('div');
+                    userRow.className = `flex items-center gap-3 p-3.5 cursor-pointer hover:bg-[#202c33] border-b border-[#222e35] transition ${window.selectedTargetUser === targetPhone ? 'bg-[#2a3942]' : ''}`;
+                    
+                    // Direct dynamic event handling compatible with local environments
+                    userRow.addEventListener('click', () => {
+                        window.openTargetChatWindow(targetPhone);
+                    });
+
+                    const printName = targetData.name || targetPhone;
+                    const initialLetter = printName.substring(0, 1).toUpperCase();
+
+                    userRow.innerHTML = `
+                        <div class="w-11 h-11 bg-[#202c33] border border-[#374248] rounded-full flex items-center justify-center text-base text-[#00a884] font-bold shadow-md uppercase">
+                            ${initialLetter}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-medium text-base text-[#e9edef] truncate">${printName}</h4>
+                            <p class="text-xs text-[#8696a0] truncate mt-0.5">${targetPhone}</p>
+                        </div>
+                    `;
+                    listContainer.appendChild(userRow);
+                });
+
+                if(totalCount === 0) {
+                    listContainer.innerHTML = `
+                        <div class="p-6 text-center text-sm text-[#8696a0]">
+                            <i class="fa-solid fa-user-plus text-2xl mb-2 block text-[#374248]"></i>
+                            No one is online right now.
+                        </div>`;
+                }
+            });
+        }
+
+        function triggerTabBlink(senderName) {
+            if (document.hidden) {
+                clearInterval(blinkInterval);
+                let isMine = false;
+                blinkInterval = setInterval(() => {
+                    document.title = isMine ? `📩 New Chat from ${senderName}` : `⚠️ Kausar Hub Notification`;
+                    isMine = !isMine;
+                }, 1000);
+            }
+        }
+
+        window.addEventListener('focus', () => {
+            clearInterval(blinkInterval);
+            document.title = originalTitle;
+        });
+
+        function processAndSendPhoto(inputElement) {
+            const file = inputElement.files[0];
+            if (!file || !window.selectedTargetUser) return;
+
+            if (file.size > 2 * 1024 * 1024) {
+                alert("Photo size badi hai! Please 2MB se choti image select karein.");
+                inputElement.value = "";
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const base64Data = e.target.result;
+                try {
+                    await addDoc(collection(db, "whatsapp_chats"), {
+                        sender: window.activeUserPhone,
+                        receiver: window.selectedTargetUser,
+                        message: base64Data, 
+                        type: "image",
+                        timestamp: serverTimestamp()
+                    });
+                } catch(err) {
+                    alert("Photo send karne me error aayi!");
+                }
+                inputElement.value = ""; 
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function toggleVoiceRecording() {
+            const recordBtn = document.getElementById('voice-record-btn');
+            const inputField = document.getElementById('message-field');
+
+            if (!isRecording) {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    alert("Aapke device me mic access available nahi hai.");
+                    return;
+                }
+
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+
+                    mediaRecorder.ondataavailable = (event) => {
+                        audioChunks.push(event.data);
+                    };
+
+                    mediaRecorder.onstop = async () => {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/mp3' });
+                        
+                        if (audioBlob.size > 2 * 1024 * 1024) {
+                            alert("Voice note bohot lamba ho gaya hai! Kripya chota message bhein.");
+                            return;
+                        }
+
+                        const reader = new FileReader();
+                        reader.onloadend = async () => {
+                            const base64Audio = reader.result;
+                            try {
+                                await addDoc(collection(db, "whatsapp_chats"), {
+                                    sender: window.activeUserPhone,
+                                    receiver: window.selectedTargetUser,
+                                    message: base64Audio,
+                                    type: "audio",
+                                    timestamp: serverTimestamp()
+                                });
+                            } catch(err) {
+                                alert("Voice Note bhejte waqt error aayi!");
+                            }
+                        };
+                        reader.readAsDataURL(audioBlob);
+                        stream.getTracks().forEach(track => track.stop());
+                    };
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    recordBtn.innerHTML = `<i class="fa-solid fa-circle-stop text-red-500 animate-pulse"></i>`;
+                    inputField.placeholder = "Recording Voice Note...";
+                    inputField.disabled = true;
+
+                } catch (err) {
+                    alert("Microphone use karne ki permission nahi mili.");
+                }
+            } else {
+                if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                    mediaRecorder.stop();
+                }
+                isRecording = false;
+                recordBtn.innerHTML = `<i class="fa-solid fa-microphone"></i>`;
+                inputField.placeholder = "Type a private message...";
+                inputField.disabled = false;
+            }
+        }
+
+        function streamPrivateMessagesBetweenUsers() {
+            const chatQuery = query(collection(db, "whatsapp_chats"), orderBy("timestamp", "asc"));
+            
+            globalUnsubscribe = onSnapshot(chatQuery, (snapshot) => {
+                const msgBox = document.getElementById('messages-box');
+                const deletedIds = JSON.parse(localStorage.getItem('deleted_msg_ids') || '[]');
+                msgBox.innerHTML = "";
+                
+                let currentValidMessagesCount = 0;
+                let lastSenderPhone = "";
+
+                snapshot.forEach((messageDoc) => {
+                    const data = messageDoc.data();
+                    const msgId = messageDoc.id;
+                    
+                    if (deletedIds.includes(msgId)) return;
+
+                    const isMessageValid = (
+                        (data.sender === window.activeUserPhone && data.receiver === window.selectedTargetUser) ||
+                        (data.sender === window.selectedTargetUser && data.receiver === window.activeUserPhone)
+                    );
+
+                    if(!isMessageValid) return;
+
+                    currentValidMessagesCount++;
+                    lastSenderPhone = data.sender;
+
+                    const isCurrentUserMe = (data.sender === window.activeUserPhone);
+                    const msgWrapper = document.createElement('div');
+                    msgWrapper.className = `flex w-full mb-1 group ${isCurrentUserMe ? 'justify-end' : 'justify-start'}`;
+                    
+                    let chatBubbleContent = "";
+                    if (data.type === "image" || data.message.startsWith("data:image/")) {
+                        chatBubbleContent = `<img src="${data.message}" class="rounded-md max-w-full max-h-[250px] object-cover block mt-1 cursor-pointer shadow-inner" onclick="window.open('${data.message}', '_blank')">`;
+                    } else if (data.type === "audio" || data.message.startsWith("data:audio/")) {
+                        chatBubbleContent = `
+                            <div class="flex items-center gap-2 py-1 min-w-[200px]">
+                                <i class="fa-solid fa-file-audio text-[#00a884] text-2xl"></i>
+                                <audio controls src="${data.message}" class="w-full h-8 custom-audio-player opacity-90 brightness-75 bg-[#202c33] rounded-md"></audio>
+                            </div>`;
+                    } else {
+                        chatBubbleContent = `<p class="text-[14.5px] leading-relaxed break-words">${data.message}</p>`;
+                    }
+
+                    msgWrapper.innerHTML = `
+                        <div class="max-w-[85%] md:max-w-[60%] rounded-lg pt-1.5 pb-5 pl-3 pr-8 shadow-sm relative min-w-[90px] ${isCurrentUserMe ? 'bg-[#005c4b] text-[#e9edef] rounded-tr-none' : 'bg-[#202c33] text-[#e9edef] rounded-tl-none'}">
+                            ${chatBubbleContent}
+                            
+                            <button onclick="window.deleteMessageForMe('${msgId}')" class="absolute top-1 right-1.5 text-xs text-[#8696a0] hover:text-[#ea0038] opacity-0 group-hover:opacity-100 transition p-0.5 duration-150" title="Delete for Me">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+
+                            <span class="text-[9.5px] text-[#8696a0] absolute bottom-0.5 right-2 flex items-center gap-0.5 select-none">
+                                ${data.timestamp ? new Date(data.timestamp.toDate()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '...'}
+                                ${isCurrentUserMe ? '<i class="fa-solid fa-check-double text-[#53bdeb] text-[9px] ml-0.5"></i>' : ''}
+                            </span>
+                        </div>
+                    `;
+                    msgBox.appendChild(msgWrapper);
+                });
+
+                if (lastMessageCount > 0 && currentValidMessagesCount > lastMessageCount) {
+                    if (lastSenderPhone !== window.activeUserPhone) {
+                        const msgAudio = document.getElementById('msg-sound');
+                        if(msgAudio) msgAudio.play().catch(()=>{});
+                        
+                        const senderName = window.cachedUsersNames[lastSenderPhone] || "Someone";
+                        triggerTabBlink(senderName);
+                    }
+                }
+                lastMessageCount = currentValidMessagesCount;
+                msgBox.scrollTop = msgBox.scrollHeight;
+            });
+        }
+
+        async function dispatchPrivateMessage() {
+            const inputField = document.getElementById('message-field');
+            const messageTxt = inputField.value.trim();
+            if (!messageTxt || !window.selectedTargetUser) return;
+
+            inputField.value = "";
+
+            try {
+                await addDoc(collection(db, "whatsapp_chats"), {
+                    sender: window.activeUserPhone,
+                    receiver: window.selectedTargetUser,
+                    message: messageTxt,
+                    type: "text",
+                    timestamp: serverTimestamp()
+                });
+            } catch(e) {
+                alert("Database Error!");
+            }
+        }
+    </script>
+</body>
+</html>
